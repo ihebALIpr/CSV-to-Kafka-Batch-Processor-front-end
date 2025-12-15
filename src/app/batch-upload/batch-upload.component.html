@@ -1,0 +1,159 @@
+<div class="container">
+    <div class="header">
+        <h1>CSV to Kafka Batch Processor</h1>
+        <div class="stats-bar">
+            <div class="stat-item">
+                <span class="stat-label">Processed:</span>
+                <span class="stat-value">{{ messageCount() }}</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Success:</span>
+                <span class="stat-value success">{{ successCount() }}</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Errors:</span>
+                <span class="stat-value error">{{ errorCount() }}</span>
+            </div>
+            <div class="connection-status" [class]="connectionStatusClass()">
+                {{ connectionStatusText() }}
+            </div>
+        </div>
+    </div>
+
+    <div class="upload-section">
+        <div class="file-input-wrapper">
+            <input type="file" (change)="onFileSelected($event)" accept=".csv" id="fileInput" class="file-input"
+                #fileInput />
+            <label for="fileInput" class="file-label">
+                <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span>{{ selectedFileName() }}</span>
+            </label>
+
+            <button (click)="uploadFile()" [disabled]="uploadButtonDisabled()" class="upload-button">
+                @if (isUploading()) {
+                <span class="spinner"></span>
+                }
+                {{ uploadButtonText() }}
+            </button>
+        </div>
+
+        @if (isUploading()) {
+        <div class="progress-bar">
+            <div class="progress-fill" [style.width.%]="uploadProgress()">
+                <span class="progress-text">{{ uploadProgress() }}%</span>
+            </div>
+        </div>
+        }
+    </div>
+
+    <div class="content-grid">
+        <!-- Status Messages Box -->
+        <div class="box status-box">
+            <div class="box-header">
+                <div class="header-content">
+                    <h2>Processing Status</h2>
+                    <span class="badge">{{ statusMessages().length }}</span>
+                </div>
+                <button (click)="clearStatus()" class="clear-button" [disabled]="!hasStatus()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    Clear
+                </button>
+            </div>
+            <div class="messages-container">
+                @defer (on viewport) {
+                @for (status of statusMessages(); track trackByStatusIndex($index, status)) {
+                <div class="status-message" [ngClass]="getStatusClass(status.status)">
+                    <div class="status-badge">{{ status.status }}</div>
+                    <div class="status-content">
+                        <p>{{ status.message }}</p>
+                        @if (status.jobId) {
+                        <small>Job ID: {{ status.jobId }}</small>
+                        }
+                        @if (status.timestamp) {
+                        <small class="timestamp">{{ status.timestamp | date:'HH:mm:ss' }}</small>
+                        }
+                    </div>
+                </div>
+                } @empty {
+                <div class="empty-message">
+                    <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <p>No status updates yet.</p>
+                    <p class="hint">Upload a CSV file to start processing.</p>
+                </div>
+                }
+                } @placeholder {
+                <div class="loading-placeholder">Loading status...</div>
+                }
+            </div>
+        </div>
+
+        <!-- Processed Messages Box -->
+        <div class="box messages-box">
+            <div class="box-header">
+                <div class="header-content">
+                    <h2>Processed Records</h2>
+                    <span class="badge badge-primary">{{ messageCount() }}</span>
+                </div>
+                <button (click)="clearMessages()" class="clear-button" [disabled]="!hasMessages()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    Clear
+                </button>
+            </div>
+            <div class="messages-container">
+                @defer (on viewport) {
+                @for (msg of processedMessages(); track trackByMessageId($index, msg)) {
+                <div class="processed-message">
+                    <div class="message-header">
+                        <div class="message-id">
+                            <svg class="id-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                <line x1="9" y1="9" x2="15" y2="9"></line>
+                                <line x1="9" y1="15" x2="15" y2="15"></line>
+                            </svg>
+                            ID: {{ msg.id }}
+                        </div>
+                        @if (msg.timestamp) {
+                        <small class="timestamp">{{ msg.timestamp | date:'HH:mm:ss.SSS' }}</small>
+                        }
+                    </div>
+                    <div class="message-details">
+                        <strong>{{ msg.name }}</strong>
+                        <p>{{ msg.description }}</p>
+                    </div>
+                    <div class="message-details">
+
+                        <p>{{ msg.country }}</p>
+                        <p>{{ msg.phoneNumber }}</p>
+
+                    </div>
+                </div>
+                } @empty {
+                <div class="empty-message">
+                    <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <p>No processed records yet.</p>
+                    <p class="hint">Messages will appear here in real-time as they're processed.</p>
+                </div>
+                }
+                } @placeholder {
+                <div class="loading-placeholder">Loading messages...</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
